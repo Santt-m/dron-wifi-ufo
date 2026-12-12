@@ -1,0 +1,37 @@
+{
+  "name": "dron-app",
+  "version": "0.1.0",
+  "description": "App de escritorio abierta para manejar drones wifi WIFI-UFO / RC UFO (Y3, E88, E99) desde la compu",
+  "license": "MIT",
+  "author": "Santiago Maruottolo",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Santt-m/dron-wifi-ufo.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "dev:sim": "node scripts/dev.js --sim",
+    "server": "node server/index.js",
+    "sim": "node server/simulador.js",
+    "build": "vite build",
+    "start": "npm run build && node server/index.js",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.2"
+  },
+  "private": true
+}
