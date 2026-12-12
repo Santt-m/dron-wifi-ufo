@@ -36,3 +36,9 @@ Ver la sección "Cómo está hecho" del [README](README.md). Reglas generales:
 - Probalo con `npm run dev:sim`.
 - Si cambiás algo del vuelo, contá en el PR si lo probaste con un dron real y cómo.
 - **Con el dron real**: vuelos cortos y bajos, lejos de personas, con el STOP a mano.
+
+## Versiones
+
+Las versiones se publican con un tag `vX.Y.Z`: GitHub Actions (`.github/workflows/release.yml`) compila los
+instaladores de Linux, Windows y macOS (con Node y ffmpeg adentro) y deja un release borrador. Ver
+"Publicar una versión" en el [README](README.md).

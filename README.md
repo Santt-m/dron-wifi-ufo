@@ -42,14 +42,39 @@ Normalmente son los que se usan con las apps "WiFi UFO" o "RC UFO" (`com.cooingd
 
 ## Instalación
 
-### Requisitos
+### Descargar (recomendado)
+
+Bajá el instalador de tu sistema desde **[Releases](https://github.com/Santt-m/dron-wifi-ufo/releases)**.
+Desde la v0.2.0, **Node y ffmpeg vienen adentro**: no hay que instalar nada más.
+
+| Sistema | Archivo |
+|---|---|
+| Ubuntu / Debian | `.deb` → `sudo apt install ./Dron_*.deb` |
+| Fedora / openSUSE | `.rpm` |
+| Cualquier Linux | `.AppImage` → `chmod +x Dron_*.AppImage` y abrir |
+| Windows 10/11 | `*-setup.exe` (o `.msi`) |
+| macOS Apple Silicon | `*_aarch64.dmg` |
+| macOS Intel | `*_x64.dmg` |
+
+Los instaladores **no están firmados** (las firmas cuestan plata):
+
+- **Windows**: si aparece "Windows protegió tu PC", tocá *Más información → Ejecutar de todas formas*.
+- **macOS**: si dice que la app "está dañada" o no se puede abrir, corré `xattr -cr /Applications/Dron.app` en la
+  Terminal, o habilitala en *Ajustes → Privacidad y seguridad*.
+
+Después prendé el dron, conectá la compu a su wifi (`WIFI-UFO-…`) y abrí **Dron**.
+
+> La app se probó con el dron real en **Linux**. Los instaladores de Windows y macOS se compilan en GitHub, pero
+> todavía nadie los probó: si lo hacés, contanos en un issue cómo te fue.
+
+### Desde el código
+
+Requisitos:
 
 - **Node.js 22 o más** y **ffmpeg** (`sudo apt install nodejs ffmpeg`)
 - Para la app de escritorio: **Rust** y las dependencias de Tauri 2 para Linux
   (`libwebkit2gtk-4.1-dev`, `build-essential`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`;
   ver la [guía de Tauri](https://v2.tauri.app/start/prerequisites/))
-
-### Desde el código
 
 ```bash
 git clone https://github.com/Santt-m/dron-wifi-ufo.git
@@ -74,7 +99,14 @@ npm run tauri dev     # en ventana, para desarrollar
 npm run tauri build   # genera .deb y AppImage en src-tauri/target/release/bundle/
 ```
 
-La app instalada necesita `node` y `ffmpeg` en el sistema: Tauri es solo la ventana y arranca el backend de Node.
+Antes de `npm run tauri build`, corré `node scripts/preparar-binarios.mjs`: baja el Node y el ffmpeg que van
+adentro de la app (en `src-tauri/binaries/`). Tauri es solo la ventana: arranca el backend con ese Node.
+
+### Publicar una versión
+
+1. Subí la versión en `package.json`, `src-tauri/tauri.conf.json` y `src-tauri/Cargo.toml`.
+2. `git tag v0.X.Y && git push origin v0.X.Y`
+3. GitHub Actions compila Linux, Windows y macOS y deja un release **borrador** con los instaladores. Revisalo y publicalo.
 
 ## Teclado
 
@@ -137,6 +169,7 @@ Las teclas mueven las palancas con una rampa corta (¼ s). Si la ventana pierde 
 | `DRONE_HOST` | `192.168.1.1` | IP del dron |
 | `DRON_DATA` | `./data` | trim, velocidad, preferencias, calibración |
 | `DRON_MEDIOS` | `~/Imágenes/Dron` | fotos y videos |
+| `DRON_FFMPEG` | `ffmpeg` | ruta a ffmpeg (la app instalada usa el suyo) |
 | `DERIVA` | — | solo en el simulador: `x,y` px/s para que la imagen se deslice |
 
 ### Vuelos de prueba automáticos
@@ -170,7 +203,8 @@ Gracias a quienes lo investigaron antes:
 
 - [x] Control, video, teclado/joysticks, fotos y video, datos de vuelo, simulador, app de escritorio en Linux
 - [ ] Calibrar los ejes de la cámara en vuelo y ajustar "mantener posición" con el dron real
-- [ ] Probar en Windows y macOS
+- [x] Instaladores para Linux, Windows y macOS con GitHub Actions
+- [ ] Probar en Windows y macOS con un dron real
 - [ ] Más modelos de drones compatibles
 
 ## Contribuir
@@ -179,4 +213,4 @@ Gracias a quienes lo investigaron antes:
 
 ## Licencia
 
-[MIT](LICENSE)
+[MIT](LICENSE). Los instaladores incluyen Node.js (MIT) y ffmpeg (GPL): ver [docs/licencias.md](docs/licencias.md).

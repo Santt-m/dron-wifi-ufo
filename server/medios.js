@@ -8,12 +8,15 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { FFMPEG } from './video.js';
 
 function carpetaImagenes() {
-  try {
-    const d = execFileSync('xdg-user-dir', ['PICTURES'], { encoding: 'utf8' }).trim();
-    if (d && d !== os.homedir()) return d;
-  } catch { /* sin xdg-user-dir */ }
+  if (process.platform === 'linux') {
+    try {
+      const d = execFileSync('xdg-user-dir', ['PICTURES'], { encoding: 'utf8' }).trim();
+      if (d && d !== os.homedir()) return d;
+    } catch { /* sin xdg-user-dir */ }
+  }
   return path.join(os.homedir(), 'Pictures');
 }
 
@@ -57,8 +60,8 @@ export class Medios extends EventEmitter {
     let salida = jpeg;
     const filtro = filtroVista(this.vista());
     if (filtro) {
-      const r = spawnSync('ffmpeg', ['-loglevel', 'error', '-f', 'mjpeg', '-i', 'pipe:0', '-vf', filtro,
-        '-q:v', '2', '-f', 'mjpeg', 'pipe:1'], { input: jpeg, maxBuffer: 10_000_000 });
+      const r = spawnSync(FFMPEG, ['-loglevel', 'error', '-f', 'mjpeg', '-i', 'pipe:0', '-vf', filtro,
+        '-q:v', '2', '-f', 'mjpeg', 'pipe:1'], { input: jpeg, maxBuffer: 10_000_000, windowsHide: true });
       if (r.status === 0 && r.stdout.length) salida = r.stdout;
     }
     fs.writeFileSync(path.join(this.carpeta, nombre), salida);
@@ -76,13 +79,13 @@ export class Medios extends EventEmitter {
     this.#asegurarCarpeta();
     const nombre = `dron-${sello()}.mp4`;
     const archivo = path.join(this.carpeta, nombre);
-    const proc = spawn('ffmpeg', [
+    const proc = spawn(FFMPEG, [
       '-loglevel', 'error', '-y',
       '-f', 'mjpeg', '-framerate', String(FPS), '-i', 'pipe:0',
       ...(filtroVista(this.vista()) ? ['-vf', filtroVista(this.vista())] : []),
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
       '-r', String(FPS), '-movflags', '+faststart', archivo,
-    ], { stdio: ['pipe', 'ignore', 'pipe'] });
+    ], { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
     proc.stderr.on('data', (d) => this.emit('log', `grabación: ${d.toString().trim()}`));
     proc.stdin.on('error', () => {});
     const grab = { proc, nombre, archivo, desde: Date.now(), cuadros: 0, nuevos: 0 };

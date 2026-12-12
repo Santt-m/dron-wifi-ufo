@@ -4,7 +4,8 @@
 //   node server/index.js --sim    -> simulador local (correr también server/simulador.js)
 //
 // Variables: DRON_PORT (5199), DRONE_HOST, DRON_DATA (carpeta para config.json), DRON_WEB (carpeta del build),
-//            DRON_MEDIOS (fotos y videos; por defecto ~/Imágenes/Dron)
+//            DRON_MEDIOS (fotos y videos; por defecto ~/Imágenes/Dron), DRON_FFMPEG (ruta a ffmpeg),
+//            DRON_TOKEN (clave para POST /api/salir; la pone la ventana de Tauri)
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -111,8 +112,29 @@ function servirVideo(req, res) {
   });
 }
 
+// Sólo la propia interfaz puede manejar el dron: cualquier página web abierta en el navegador
+// podría intentar conectarse a localhost, así que se rechaza todo Origin que no sea local.
+function origenLocal(req) {
+  const origen = req.headers.origin;
+  if (!origen) return true; // no viene de un navegador (scripts, Tauri en algunos sistemas)
+  try {
+    const { hostname, protocol } = new URL(origen);
+    return ['localhost', '127.0.0.1', '[::1]', 'tauri.localhost'].includes(hostname) || protocol === 'tauri:';
+  } catch {
+    return false;
+  }
+}
+
 const server = http.createServer((req, res) => {
   const ruta = new URL(req.url, 'http://x').pathname;
+  if (ruta === '/api/salir' && req.method === 'POST') {
+    // la ventana de Tauri pide cerrar (funciona igual en Windows, donde no hay SIGTERM)
+    if (!process.env.DRON_TOKEN || req.headers['x-dron-token'] !== process.env.DRON_TOKEN) {
+      return res.writeHead(403).end();
+    }
+    res.writeHead(200).end('chau');
+    return salir();
+  }
   if (ruta === '/video') return servirVideo(req, res);
   if (ruta === '/foto.jpg') {
     if (!video.ultimo) return res.writeHead(404).end();
@@ -133,7 +155,7 @@ const server = http.createServer((req, res) => {
 // WebSocket: la interfaz manda palancas/comandos y recibe el estado 5 veces por segundo.
 const wss = new WebSocketServer({ noServer: true });
 server.on('upgrade', (req, sock, head) => {
-  if (new URL(req.url, 'http://x').pathname !== '/ws') return sock.destroy();
+  if (new URL(req.url, 'http://x').pathname !== '/ws' || !origenLocal(req)) return sock.destroy();
   wss.handleUpgrade(req, sock, head, (ws) => wss.emit('connection', ws));
 });
 

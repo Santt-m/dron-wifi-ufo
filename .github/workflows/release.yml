@@ -1,0 +1,89 @@
+# Compila los instaladores para Linux, Windows y macOS y los sube a un release (borrador).
+# Se dispara al publicar un tag "v*" (por ejemplo: git tag v0.2.0 && git push origin v0.2.0)
+# o a mano desde la pestaña Actions.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  instaladores:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - plataforma: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            args: ''
+          - plataforma: windows-latest
+            target: x86_64-pc-windows-msvc
+            args: ''
+          - plataforma: macos-latest
+            target: aarch64-apple-darwin
+            args: '--target aarch64-apple-darwin'
+          - plataforma: macos-latest
+            target: x86_64-apple-darwin
+            args: '--target x86_64-apple-darwin'
+    runs-on: ${{ matrix.plataforma }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencias de Linux
+        if: startsWith(matrix.plataforma, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev \
+            libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+          key: ${{ matrix.target }}
+
+      - run: npm ci
+
+      # Node y ffmpeg van adentro de la app: así no hay que instalarlos aparte
+      - name: Bajar Node y ffmpeg para ${{ matrix.target }}
+        run: node scripts/preparar-binarios.mjs --target ${{ matrix.target }}
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
+          releaseName: 'v__VERSION__'
+          releaseBody: |
+            Instaladores para Linux, Windows y macOS. Node y ffmpeg vienen incluidos: no hay que instalar nada más.
+
+            | Sistema | Archivo |
+            |---|---|
+            | Ubuntu / Debian | `.deb` → `sudo apt install ./Dron_*.deb` |
+            | Fedora / openSUSE | `.rpm` |
+            | Cualquier Linux | `.AppImage` → `chmod +x` y abrir |
+            | Windows | `*-setup.exe` (o `.msi`) |
+            | macOS Apple Silicon (M1…) | `*_aarch64.dmg` |
+            | macOS Intel | `*_x64.dmg` |
+
+            **Windows:** la app no está firmada. Si aparece "Windows protegió tu PC", tocá *Más información → Ejecutar de todas formas*.
+            **macOS:** la app no está firmada por Apple. Si dice que "está dañada" o que no se puede abrir, corré
+            `xattr -cr /Applications/Dron.app` en la Terminal, o habilitala en *Ajustes → Privacidad y seguridad*.
+
+            Después: prendé el dron, conectá la compu a su wifi (`WIFI-UFO-…`) y abrí **Dron**.
+            ⚠️ Proyecto de aficionado: volá en un lugar despejado y con el STOP a mano.
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}

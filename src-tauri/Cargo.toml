@@ -1,6 +1,6 @@
 [package]
 name = "dron-app"
-version = "0.1.0"
+version = "0.2.0"
 description = "App de escritorio para drones wifi WIFI-UFO / RC UFO"
 license = "MIT"
 repository = "https://github.com/Santt-m/dron-wifi-ufo"

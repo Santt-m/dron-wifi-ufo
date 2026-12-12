@@ -10,15 +10,18 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { LADO } from './vision.js';
 
+// ffmpeg incluido en la app instalada (lo pasa Tauri) o el del sistema.
+export const FFMPEG = process.env.DRON_FFMPEG || 'ffmpeg';
+
 const SOI = Buffer.from([0xff, 0xd8]);
 const EOI = Buffer.from([0xff, 0xd9]);
 
 function texturaSimulada() {
   const archivo = path.join(os.tmpdir(), 'dron-sim-piso.png');
   if (!fs.existsSync(archivo)) {
-    spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i',
+    spawnSync(FFMPEG, ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i',
       'color=c=0x3a6b5a:s=1400x1400,noise=alls=90:allf=u,gblur=sigma=2.5,eq=contrast=1.6',
-      '-frames:v', '1', archivo]);
+      '-frames:v', '1', archivo], { windowsHide: true });
   }
   return archivo;
 }
@@ -70,7 +73,7 @@ export class Video extends EventEmitter {
   #arrancar() {
     this.buf = Buffer.alloc(0);
     this.bufGris = Buffer.alloc(0);
-    const proc = spawn('ffmpeg', this.argumentos(), { stdio: ['ignore', 'pipe', 'pipe', 'pipe'] });
+    const proc = spawn(FFMPEG, this.argumentos(), { stdio: ['ignore', 'pipe', 'pipe', 'pipe'], windowsHide: true });
     this.proc = proc;
     proc.stdout.on('data', (d) => this.#datos(d));
     proc.stdio[3].on('data', (d) => this.#datosGris(d));

@@ -4,6 +4,7 @@
 //  - cuánto y hacia dónde se desliza, medido con la cámara de abajo
 //  - tiempo de vuelo (la batería dura ~5-7 min de vuelo)
 //  - señal del wifi, respuestas del dron por segundo y cuadros de video por segundo
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 
 const CADA_MS = 500;
@@ -42,7 +43,7 @@ export class Telemetria {
     this.hz = this.respuestas / seg;
     this.cuadros = 0;
     this.respuestas = 0;
-    this.senal = leerSenal();
+    leerSenal((dbm) => { this.senal = dbm; });
 
     // deriva: velocidad de la imagen del piso (px/s), con la imagen fresca y nítida
     const s = this.mantener.seg;
@@ -91,15 +92,28 @@ export class Telemetria {
   }
 }
 
-// Nivel de señal del wifi en dBm, de /proc/net/wireless (Linux). null si no hay.
-function leerSenal() {
-  try {
-    const lineas = fs.readFileSync('/proc/net/wireless', 'utf8').trim().split('\n').slice(2);
-    for (const l of lineas) {
-      const c = l.trim().split(/\s+/);
-      const nivel = parseFloat(c[3]);
-      if (Number.isFinite(nivel) && nivel < 0) return Math.round(nivel);
-    }
-  } catch { /* no es Linux o no hay wifi */ }
-  return null;
+// Nivel de señal del wifi en dBm. Linux: /proc/net/wireless. Windows: netsh (da %, se pasa a dBm
+// aproximado). macOS: no hay una forma simple y estable, queda null ("—").
+let consultandoWindows = false;
+function leerSenal(listo) {
+  if (process.platform === 'linux') {
+    try {
+      const lineas = fs.readFileSync('/proc/net/wireless', 'utf8').trim().split('\n').slice(2);
+      for (const l of lineas) {
+        const nivel = parseFloat(l.trim().split(/\s+/)[3]);
+        if (Number.isFinite(nivel) && nivel < 0) return listo(Math.round(nivel));
+      }
+    } catch { /* sin wifi */ }
+    return listo(null);
+  }
+  if (process.platform === 'win32' && !consultandoWindows) {
+    consultandoWindows = true;
+    execFile('netsh', ['wlan', 'show', 'interfaces'], { windowsHide: true, timeout: 2000 }, (error, salida) => {
+      consultandoWindows = false;
+      const pct = !error && /^\s*(?:Signal|Señal)\s*:\s*(\d+)\s*%/mi.exec(salida);
+      listo(pct ? Math.round(+pct[1] / 2 - 100) : null);
+    });
+    return;
+  }
+  if (process.platform !== 'win32') listo(null);
 }
